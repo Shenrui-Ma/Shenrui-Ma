@@ -4,7 +4,7 @@
 <!-- own-stars:start -->
 
 <!-- own-stars:end -->
-📍 CASIA (UCAS) | 🚀 Video Gen | 🤖 Agent Evolution</h3>
+📍 CASIA (UCAS) | 🚀 Video Gen | 🤖 Agent Harness</h3>
 
 <picture><source media="(max-width: 480px)" srcset="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/1b044a5efa5257db059676c42c8315447102fe9f/assets/closure-affiliations-marks-close.svg" width="104" height="93"><source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/1b044a5efa5257db059676c42c8315447102fe9f/assets/closure-affiliations-marks-close.svg" width="128" height="115"><img align="right" src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/1b044a5efa5257db059676c42c8315447102fe9f/assets/closure-affiliations-wide-marks-close.svg" width="460" hspace="0" alt="Closure with academic logos"></picture>
 
