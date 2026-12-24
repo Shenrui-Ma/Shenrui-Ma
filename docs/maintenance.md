@@ -118,8 +118,8 @@ not fetch or update Civitai statistics.
 
 The `social` section links to Bilibili account `12595237` (四倍体果蝇-Ray). Its initial
 verified follower total was 14,270, read from the profile's visible follower-count
-tooltip, and is displayed as `14k followers 👤` using the same rounding rule. This is
-also a manual snapshot outside the contribution updater's managed region. Civitai
+tooltip. The owner supplied the current rounded figure of `15k followers 👤`.
+This manual snapshot sits outside the contribution updater's managed region. Civitai
 and Bilibili logos follow their linked platform names at 20px; their provenance is
 recorded in `assets/logos/SOURCES.md`.
 

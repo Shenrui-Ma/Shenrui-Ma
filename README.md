@@ -36,7 +36,7 @@
 
 <h3>
 
-- [Bilibili](https://space.bilibili.com/12595237) <img src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/main/assets/logos/bilibili.png" width="20" height="20" alt="Bilibili logo"> <sub>14k&nbsp;followers&nbsp;👤</sub>
+- [Bilibili](https://space.bilibili.com/12595237) <img src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/main/assets/logos/bilibili.png" width="20" height="20" alt="Bilibili logo"> <sub>15k&nbsp;followers&nbsp;👤</sub>
 - [Rednote](https://www.xiaohongshu.com/user/profile/6871d21d000000001b02205c) <img src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/main/assets/logos/xiaohongshu.svg" width="20" height="20" alt="Rednote logo">
 
 </h3>
