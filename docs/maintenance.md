@@ -108,12 +108,12 @@ the next run starts from the latest default-branch head.
 ## Edit text or logos
 
 The `models` section links to the owner's Civitai profile and displays
-`1k followers 👤 · 41k downloads ⬇️`, with an emoji after each text label. Civitai and Bilibili metrics use the same `<sub>` styling as project
+`1k followers 👤 · 52K downloads ⬇️`, with an emoji after each text label. Civitai and Bilibili metrics use the same `<sub>` styling as project
 star counts, separated from the platform logo by a space (no em dash). Non-breaking
-spaces keep each count beside its text label. These are manually verified snapshots outside
-the GitHub contribution markers: 998 followers round to `1k`, and the displayed
-41.3k downloads round to `41k downloads ⬇️`. For future manual refreshes use
-`floor(count / 1000 + 0.5)` and the lowercase `k` suffix. The current workflow does
+spaces keep each count beside its text label. These figures are maintained manually
+outside the GitHub contribution markers. The original 998 followers round to `1k`.
+The owner supplied the current download count as `52K`. For future manual refreshes
+use `floor(count / 1000 + 0.5)`. The current workflow does
 not fetch or update Civitai statistics.
 
 The `social` section links to Bilibili account `12595237` (四倍体果蝇-Ray). Its initial

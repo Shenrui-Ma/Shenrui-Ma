@@ -28,7 +28,7 @@
 
 <h3>
 
-- [Civitai](https://civitai.red/user/Shenrui_Ma) <img src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/main/assets/logos/civitai.svg" width="20" height="20" alt="Civitai logo"> <sub>1k&nbsp;followers&nbsp;👤 · 41k&nbsp;downloads&nbsp;⬇️</sub>
+- [Civitai](https://civitai.red/user/Shenrui_Ma) <img src="https://raw.githubusercontent.com/Shenrui-Ma/Shenrui-Ma/main/assets/logos/civitai.svg" width="20" height="20" alt="Civitai logo"> <sub>1k&nbsp;followers&nbsp;👤 · 52K&nbsp;downloads&nbsp;⬇️</sub>
 
 </h3>
 
