@@ -87,7 +87,7 @@ def validate_config(config, root):
     require(isinstance(config["confirmed_adoptions"], list), "confirmed_adoptions must be a list")
     seen = set()
     for adoption in config["confirmed_adoptions"]:
-        exact_keys(adoption, ("repository", "source_pr", "landing_pr", "evidence_url", "landing_commits", "reviewed_evidence"), ("adopted_unit",))
+        exact_keys(adoption, ("repository", "source_pr", "landing_pr", "evidence_url", "landing_commits", "reviewed_evidence"), ("adopted_unit", "credit_comment"))
         require(adoption.get("adopted_unit", "prs") in ("prs", "commits"), "adopted_unit must be prs or commits")
         repository = text(adoption["repository"], "adoption repository").lower()
         require(repository in repositories, "Adoption repository is outside the whitelist")
@@ -102,6 +102,8 @@ def validate_config(config, root):
         require(len(set(commits)) == len(commits), "Duplicate landing commit")
         evidence = adoption["reviewed_evidence"]
         require(isinstance(evidence, list) and evidence, "Adoption needs reviewed evidence")
+        if "credit_comment" in adoption:
+            require(positive_int(adoption["credit_comment"]) and "adopted_unit" not in adoption, "Credit counts once per source PR")
         for record in evidence:
             exact_keys(record, ("kind", "sha256"), ("number", "commit", "source_excerpt", "attribution_excerpt"))
             require(isinstance(record["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", record["sha256"]), "Invalid evidence SHA-256")
@@ -117,6 +119,12 @@ def validate_config(config, root):
                 if field in record:
                     text(record[field], field)
         require(all(any(field in record for record in evidence) for field in ("source_excerpt", "attribution_excerpt")), "Adoption needs reviewed source and attribution evidence")
+        if "credit_comment" in adoption:
+            require(any(r["kind"] == "pull_body" and f"#{adoption['source_pr']}" in r.get("source_excerpt", "") for r in evidence),
+                    "Credit needs a reviewed source reference in the integration PR")
+            require(any(r["kind"] == "issue_comment" and r["number"] == adoption["credit_comment"]
+                        and f"@{config['username']}" in r.get("attribution_excerpt", "") for r in evidence),
+                    "Credit needs a reviewed attribution comment")
     return config
 
 
@@ -258,9 +266,14 @@ def verify_adoption(api, mapping, metadata, head, username):
         return source, False
     landing = pull(api, repository, mapping["landing_pr"])
     require(landing["merged"] and landing["base"]["ref"] == metadata["default_branch"], "Integration PR has not merged into the upstream default branch")
+    credit = mapping.get("credit_comment")
+    if credit:
+        require(mapping["landing_commits"] == [landing.get("merge_commit_sha")], "Credit must identify the integration merge commit")
     for commit in mapping["landing_commits"]:
         landed = api.get(f"/repos/{repository}/commits/{commit}")
-        require(landed.get("sha") == commit and (landed.get("author") or {}).get("login", "").lower() == username.lower(), "Landing commit author cannot be mapped to the configured user; review attribution")
+        require(landed.get("sha") == commit, "Wrong landing commit")
+        if not credit:
+            require((landed.get("author") or {}).get("login", "").lower() == username.lower(), "Landing commit author cannot be mapped to the configured user; review attribution")
         comparison = api.get(f"/repos/{repository}/compare/{commit}...{head}")
         require(comparison.get("status") in ("ahead", "identical"), "Landing commit is not an ancestor of the fixed default-branch head")
         require(comparison.get("base_commit", {}).get("sha") == commit and comparison.get("merge_base_commit", {}).get("sha") == commit, "Comparison does not prove landing ancestry")
@@ -270,7 +283,14 @@ def verify_adoption(api, mapping, metadata, head, username):
             body = landing.get("body")
         elif record["kind"] == "issue_comment":
             comment = api.get(f"/repos/{repository}/issues/comments/{record['number']}")
-            require(comment.get("issue_url", "").lower() == f"https://api.github.com/repos/{repository}/issues/{mapping['landing_pr']}".lower(), "Evidence comment belongs to another PR")
+            target = mapping["landing_pr"]
+            if record["number"] == credit:
+                target = mapping["source_pr"]
+                require(comment.get("id") == credit and comment.get("author_association") in ("MEMBER", "OWNER", "COLLABORATOR")
+                        and (comment.get("user") or {}).get("login") == landing["user"]["login"],
+                        "Credit must come from the maintainer who opened the integration PR")
+                require(f"#{mapping['landing_pr']}" in (comment.get("body") or ""), "Credit must cite the integration PR")
+            require(comment.get("issue_url", "").lower() == f"https://api.github.com/repos/{repository}/issues/{target}".lower(), "Evidence comment belongs to another PR")
             body = comment.get("body")
         else:
             commit = api.get(f"/repos/{repository}/commits/{record['commit']}")
@@ -293,7 +313,7 @@ def collect(api, config, profile_branch=None):
         metadata = repository_metadata(api, configured["repository"])
         repository = metadata["full_name"]
         merged = merged_pulls(api, repository, config["username"])
-        adopted = {}
+        adopted, credited = {}, {}
         mappings = [m for m in config["confirmed_adoptions"] if m["repository"].lower() == repository.lower()]
         head = None
         if mappings:
@@ -304,9 +324,11 @@ def collect(api, config, profile_branch=None):
             source, is_adopted = verify_adoption(api, mapping, metadata, head, config["username"])
             if source["merged"]:
                 merged[source["number"]] = source
+            elif is_adopted and "credit_comment" in mapping:
+                credited[source["number"]] = (source, mapping)
             elif is_adopted:
                 adopted[source["number"]] = (source, mapping)
-        snapshots.append({"config": configured, "metadata": metadata, "merged": merged, "adopted": adopted, "head": head})
+        snapshots.append({"config": configured, "metadata": metadata, "merged": merged, "adopted": adopted, "credited": credited, "head": head})
     snapshots.sort(key=lambda s: (-s["metadata"]["stargazers_count"], s["metadata"]["full_name"].lower()))
     return profile_branch, snapshots
 
@@ -340,7 +362,7 @@ def adopted_count(snapshot):
 
 
 def contribution_block_width(snapshots):
-    width = max((min(len(s["merged"]) + adopted_count(s)[0], 12) * 13 + 1 for s in snapshots), default=0)
+    width = max((min(len(s["merged"]) + adopted_count(s)[0] + len(s.get("credited", {})), 12) * 13 + 1 for s in snapshots), default=0)
     # Keep the approved column position as new cells consume trailing transparent space.
     return max(width, 124) if width else 0
 
@@ -348,7 +370,8 @@ def contribution_block_width(snapshots):
 def contribution_block_asset(snapshot, min_width=0):
     merged = len(snapshot["merged"])
     picked, unit = adopted_count(snapshot)
-    total = merged + picked
+    credited = len(snapshot.get("credited", {}))
+    total = merged + picked + credited
     if total == 0:
         return None
     labels = []
@@ -356,6 +379,8 @@ def contribution_block_asset(snapshot, min_width=0):
         labels.append(f"{merged} merged PR{'s' if merged != 1 else ''}")
     if picked:
         labels.append(f"{picked} adopted {unit}{'s' if picked != 1 else ''}")
+    if credited:
+        labels.append(f"{credited} credited contribution{'s' if credited != 1 else ''}")
     label = snapshot["config"]["display_name"] + ": " + ", ".join(labels)
     columns = min(total, 12)
     width, height = max(min_width, columns * 13 + 1), 20 + ((total - 1) // 12) * 13
@@ -394,7 +419,8 @@ def render(config, branch, snapshots):
         repo, metadata = snapshot["config"], snapshot["metadata"]
         merged, adopted = snapshot["merged"], snapshot["adopted"]
         count, _ = adopted_count(snapshot)
-        accepted = [(kind, number) for kind, number in (("merged", len(merged)), ("🍒picked", count)) if number]
+        credited = snapshot.get("credited", {})
+        accepted = [(kind, number) for kind, number in (("merged", len(merged)), ("🍒picked", count), ("credited", len(credited))) if number]
         counts = [f"{number} {kind}" for kind, number in accepted]
         if counts:
             raw = f"https://raw.githubusercontent.com/{urllib.parse.quote(profile, safe='/')}/refs/heads/{branch_path}/"
@@ -436,6 +462,13 @@ def render(config, branch, snapshots):
             details.append(f'- [#{number}: {markdown(pr["title"])}]({pr["html_url"]}) — Adopted into **{markdown(metadata["default_branch"])}** via [#{mapping["landing_pr"]}]({mapping["evidence_url"]}).')
             commits = ", ".join(f'[`{sha[:12]}`]({github_url(metadata["full_name"], "/commit/" + sha)})' for sha in mapping["landing_commits"])
             details.append(f"  - Commits: {commits}.")
+        for number, (pr, mapping) in sorted(credited.items()):
+            sha = mapping["landing_commits"][0]
+            commit_url = github_url(metadata["full_name"], "/commit/" + sha)
+            details.append(f'- [#{number}: {markdown(pr["title"])}]({pr["html_url"]}) — '
+                           f'[Credited]({pr["html_url"]}#issuecomment-{mapping["credit_comment"]}) in '
+                           f'[#{mapping["landing_pr"]}]({mapping["evidence_url"]}) · '
+                           f'Implemented on **{markdown(metadata["default_branch"])}** ([`{sha[:12]}`]({commit_url})).')
         details.append("")
     summary = render_contribution_list(counted_lines)
     details = ["# 📜 Contributions", "", summary, "", *details]
@@ -534,7 +567,7 @@ def run(root, api, write=False, profile_branch=None):
     changes = {readme_path: updated_readme, details_path: details, **badge_changes}
     for snapshot in snapshots:
         count, unit = adopted_count(snapshot)
-        print(f'{snapshot["metadata"]["full_name"]}: stars={snapshot["metadata"]["stargazers_count"]} merged={len(snapshot["merged"])} PR(s) adopted={count} {unit}(s) adopted_source_prs={len(snapshot["adopted"])} default_head={snapshot["head"] or "not needed"}', file=sys.stderr)
+        print(f'{snapshot["metadata"]["full_name"]}: stars={snapshot["metadata"]["stargazers_count"]} merged={len(snapshot["merged"])} PR(s) adopted={count} {unit}(s) adopted_source_prs={len(snapshot["adopted"])} credited={len(snapshot["credited"])} default_head={snapshot["head"] or "not needed"}', file=sys.stderr)
     if write:
         print(f"Updated {write_files(changes, originals)} file(s).", file=sys.stderr)
     else:

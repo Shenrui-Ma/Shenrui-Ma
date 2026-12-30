@@ -342,6 +342,72 @@ class FixtureTests(unittest.TestCase):
                 self.assertIn("1 merged]", result[self.root / "CONTRIBUTIONS.md"])
                 self.assertNotIn(" adopted", result[self.root / "README.md"])
 
+    def credit_fixture(self):
+        api = FakeAPI(adoptions=True)
+        item = mapping()
+        item.update(source_pr=9, landing_pr=10, evidence_url=f"https://github.com/{REPO}/pull/10",
+                    credit_comment=44, landing_commits=[SHA1])
+        body = "Uses the approach from #9."
+        comment = "Fixed by #10. Thanks @Person, credited in that PR."
+        item["reviewed_evidence"] = [
+            {"kind": "pull_body", "number": 10, "source_excerpt": "from #9",
+             "sha256": hashlib.sha256(body.encode()).hexdigest()},
+            {"kind": "issue_comment", "number": 44, "attribution_excerpt": "Thanks @Person",
+             "sha256": hashlib.sha256(comment.encode()).hexdigest()},
+        ]
+        self.config = configuration([item])
+        self.config["show_contribution_blocks"] = True
+        self.config["repositories"][0]["adopted_unit"] = "commits"
+        api.data[f"/repos/{REPO}/pulls/9"] = pr(9, False)
+        api.data[f"/repos/{REPO}/pulls/10"] = dict(pr(10, True, "Maintainer"), body=body)
+        api.data[f"/repos/{REPO}/commits/{SHA1}"]["author"] = {"login": "Maintainer"}
+        api.data[f"/repos/{REPO}/issues/comments/44"] = {
+            "issue_url": f"https://api.github.com/repos/{REPO}/issues/9", "id": 44,
+            "user": {"login": "Maintainer"}, "author_association": "COLLABORATOR", "body": comment}
+        return api
+
+    def test_maintainer_credit_is_separate_from_picked_commits(self):
+        api = self.credit_fixture()
+        self.config["confirmed_adoptions"].append(dict(mapping(), landing_commits=[SHA2]))
+        result = self.run_generator(api)
+        details = result[self.root / "CONTRIBUTIONS.md"]
+        self.assertIn("[1 🍒picked · 1 credited]", details)
+        self.assertIn("/pull/9#issuecomment-44", details)
+        self.assertIn("Implemented on **main**", details)
+        self.assertIn("/commit/" + SHA1, details)
+        asset = self.root / "assets/contribution-blocks-project.svg"
+        self.assertEqual(result[asset].count("<rect "), 2)
+        api.data[f"/repos/{REPO}/pulls/9"] = pr(9)
+        updated = self.run_generator(api)
+        self.assertIn("[1 merged · 1 🍒picked]", updated[self.root / "CONTRIBUTIONS.md"])
+        self.assertNotIn("credited", updated[asset])
+        self.assertEqual(updated[asset].count("<rect "), 2)
+
+    def test_unverified_credits_preserve_last_snapshot(self):
+        for path, changes in [
+            ("issues/comments/44", {"author_association": "NONE"}),
+            ("issues/comments/44", {"user": {"login": "Other"}}),
+            ("issues/comments/44", {"issue_url": f"https://api.github.com/repos/{REPO}/issues/10"}),
+            ("issues/comments/44", {"body": "Fixed by #10."}),
+            ("pulls/10", {"merge_commit_sha": SHA2}),
+            ("pulls/10", {"body": "Unrelated"}),
+            (f"compare/{SHA1}...{HEAD}", {"status": "diverged"}),
+        ]:
+            with self.subTest(path=path, changes=changes):
+                api = self.credit_fixture()
+                api.data[f"/repos/{REPO}/{path}"].update(changes)
+                with self.assertRaises(u.VerificationError):
+                    self.run_generator(api)
+                self.assert_unchanged()
+
+    def test_credit_requires_both_reviewed_sources(self):
+        for index in (0, 1):
+            api = self.credit_fixture()
+            self.config["confirmed_adoptions"][0]["reviewed_evidence"].pop(index)
+            with self.assertRaises(u.VerificationError):
+                self.run_generator(api)
+            self.assert_unchanged()
+
     def test_bad_adoptions_preserve_last_snapshot(self):
         self.config = configuration([mapping()])
         mutations = [

@@ -73,6 +73,15 @@ If previously reviewed evidence changes, inspect the new text and update the rev
 mapping only after confirming that it still proves the relationship. Do not bypass a
 failed check by deleting a valid historic adoption or entering a manual count.
 
+## Record maintainer credit
+
+For a maintainer implementation, set `credit_comment` to the ID of the maintainer's
+comment on the source PR. Review the integration PR's source reference and that
+comment's attribution, and record both hashes in `reviewed_evidence`. Use the
+integration PR's merge SHA as the sole landing commit. Each verified source PR
+adds one credited contribution, separate from picked commits. A later direct
+merge supersedes the credit.
+
 ## Enable or restore updates — only after owner approval
 
 The workflow has UTC schedule `17 */6 * * *` and a **Run workflow** entry. Its update

@@ -110,6 +110,30 @@
           "attribution_excerpt": "@Shenrui-Ma"
         }
       ]
+    },
+    {
+      "repository": "NousResearch/hermes-agent",
+      "source_pr": 106247,
+      "landing_pr": 172393,
+      "credit_comment": 8224971824,
+      "evidence_url": "https://github.com/NousResearch/hermes-agent/pull/172393",
+      "landing_commits": [
+        "80aebb4fd9a842854216b8201b2fd1d1eff5a764"
+      ],
+      "reviewed_evidence": [
+        {
+          "kind": "pull_body",
+          "number": 172393,
+          "sha256": "aeba2076dcd5bf48523554b10fcd96ef44ccff7e4a5626d01c96fa72c5d3db28",
+          "source_excerpt": "#106247 use the same NUL idea on older code."
+        },
+        {
+          "kind": "issue_comment",
+          "number": 8224971824,
+          "sha256": "4928c5dab62feea7db7553cfefdd4e04e28c7b7415543c143f01d4e60ff7f38c",
+          "attribution_excerpt": "Thanks @Shenrui-Ma, your work here is credited in that PR."
+        }
+      ]
     }
   ],
   "own_stars": {
